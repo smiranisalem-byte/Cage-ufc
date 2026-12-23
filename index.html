@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cage Royale">
+<meta name="theme-color" content="#000000">
+<title>LIVE CAGE ROYALE</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+  #stage{position:absolute;left:50%;top:50%;width:1080px;height:1920px;transform-origin:center;overflow:hidden;background:#07070c}
+  #gl{position:absolute;inset:0;width:1080px;height:1920px}
+  #ui{position:absolute;inset:0;pointer-events:none}
+  /* ZONES CACHÉES TikTok LIVE (touche Z) : haut 0-230 · droite 940-1080 · bas sous 1380 */
+  .mort{position:absolute;background:repeating-linear-gradient(45deg,#ff000066 0 20px,#ff000022 20px 40px);display:none;z-index:50}
+  #stage.zones .mort{display:block}
+  .bloc{position:absolute;color:#fff;font-weight:900;text-align:center;box-sizing:border-box}
+  .contour{text-shadow:-4px -4px 0 #000,4px -4px 0 #000,-4px 4px 0 #000,4px 4px 0 #000,0 7px 0 #000}
+  #titre{left:56px;top:238px;width:420px;height:70px;background:linear-gradient(#d7262e,#8e0f16);clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);font-size:40px;line-height:70px;letter-spacing:2px;font-style:italic}
+  #roi{left:490px;top:238px;width:440px;height:70px;background:#111;border:4px solid #f5c518;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);display:flex;align-items:center;justify-content:center;gap:10px;font-size:24px;white-space:nowrap;overflow:hidden;color:#f5c518}
+  #roi .pp{width:46px;height:46px;font-size:22px;border-color:#f5c518}
+  /* barres de vie, style écran de combat */
+  .barre{top:326px;width:430px;height:120px}
+  #bRouge{left:56px} #bBleu{left:500px}
+  .barre .nom{display:flex;align-items:center;gap:8px;font-size:27px;white-space:nowrap;overflow:hidden;height:58px}
+  #bBleu .nom{flex-direction:row-reverse}
+  .barre .pp{width:52px;height:52px;font-size:24px}
+  .barre .vie{position:relative;height:40px;margin-top:6px;background:#2a2a33;border:4px solid #fff;transform:skewX(-14deg);overflow:hidden}
+  .barre .vie i{position:absolute;top:0;bottom:0;left:0;width:100%;transition:width .25s}
+  .barre .vie b{position:absolute;top:0;bottom:0;left:0;width:100%;background:#fff;opacity:.55;transition:width .9s .3s}
+  #bRouge .vie i{background:linear-gradient(#ff5a5f,#c1121f)} #bBleu .vie i{background:linear-gradient(#4cc9f0,#1d4ed8);left:auto;right:0}
+  #bBleu .vie b{left:auto;right:0}
+  #bRouge .vie i,#bBleu .vie i{z-index:2}
+  #vs{left:475px;top:376px;width:130px;font-size:52px;color:#f5c518;font-style:italic;z-index:3}
+  #chrono{left:476px;top:446px;width:128px;height:44px;border-radius:8px;background:#111;border:3px solid #444;font-size:28px;line-height:38px;font-variant-numeric:tabular-nums}
+  #annonce{left:60px;width:860px;top:640px;font-size:52px;line-height:1.05;opacity:0;transition:opacity .25s}
+  #gros{left:0;width:1080px;top:760px;font-size:190px;line-height:1;font-style:italic;color:#f5c518;transform:scale(0);opacity:0}
+  #gros.go{animation:gros 1.6s forwards}
+  @keyframes gros{0%{transform:scale(3) rotate(-8deg);opacity:0}15%{transform:scale(1) rotate(-5deg);opacity:1}80%{opacity:1}100%{opacity:0;transform:scale(1.1) rotate(-5deg)}}
+  #cri{left:60px;width:860px;top:730px;padding:12px 18px;border-radius:14px;background:#1d4ed8;border:5px solid #fff;font-size:34px;line-height:1.15;transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+  #cri.on{transform:scale(1)}
+  /* tableau : vainqueurs (gauche) + file d'attente (droite) */
+  .tab{top:500px;width:430px;height:128px;border-radius:10px;background:#0d0d14e6;border:3px solid #444;padding:6px 14px;text-align:left;font-size:22px;line-height:28px;overflow:hidden;white-space:nowrap}
+  .tab .t{font-size:20px;letter-spacing:1px;color:#f5c518;margin-bottom:2px}
+  #vainqueurs{left:56px} #file{left:500px}
+  #file .prochain{color:#4cc9f0;font-size:25px}
+  .tab .n{color:#f5c518}
+  #consigne{left:56px;width:870px;top:1218px;padding:10px 0 14px;background:linear-gradient(90deg,#c1121f,#e63946);border:6px solid #fff;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
+  #consigne .g{font-size:42px;line-height:1.05;font-style:italic}
+  #consigne .p{font-size:23px;margin-top:5px;color:#ffe08a}
+  #likesBarre{position:absolute;left:0;bottom:0;height:8px;width:0;background:#f5c518;transition:width .3s}
+  .pp{width:64px;height:64px;border-radius:50%;border:4px solid #fff;object-fit:cover;flex:none;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;box-sizing:border-box}
+  .tag{position:absolute;display:flex;align-items:center;gap:6px;padding:3px 12px 3px 3px;border-radius:30px;background:#111e;border:3px solid #fff;color:#fff;font-size:22px;font-weight:900;white-space:nowrap;transform:translate(-50%,-100%);pointer-events:none}
+  .tag .pp{width:36px;height:36px;border-width:2px;font-size:17px}
+  .tag.rouge{border-color:#ff5a5f} .tag.bleu{border-color:#4cc9f0} .tag.roi{border-color:#f5c518;color:#f5c518}
+  #promo{left:60px;width:860px;top:1080px;height:58px;border-radius:30px;font-size:30px;line-height:48px;background:linear-gradient(90deg,#7c3aed,#ff3fd2);border:5px solid #fff;transform:scale(0);transition:transform .35s}
+  #promo.on{transform:scale(1)}
+  #son{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000b;color:#fff;font:800 24px system-ui;cursor:pointer;z-index:99;text-align:center}
+  #panel{position:fixed;left:8px;top:8px;background:#000d;color:#fff;font:13px system-ui;padding:8px;border-radius:8px;width:240px;z-index:98}
+  #panel input,#panel button{font:13px system-ui;margin:2px 0;width:100%;box-sizing:border-box}
+  #panel label{display:block}
+  #panel.hide{display:none}
+  #erreur{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#fff;font:700 22px system-ui;text-align:center;padding:40px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" width="1080" height="1920"></canvas>
+  <div id="ui">
+    <div class="bloc contour" id="titre">🥊 CAGE ROYALE</div>
+    <div class="bloc" id="roi">👑 ROI : LE CHALLENGER</div>
+    <div class="bloc barre" id="bRouge"><div class="nom contour" id="nRouge"></div><div class="vie"><b id="vRougeB"></b><i id="vRouge"></i></div></div>
+    <div class="bloc barre" id="bBleu"><div class="nom contour" id="nBleu"></div><div class="vie"><b id="vBleuB"></b><i id="vBleu"></i></div></div>
+    <div class="bloc contour" id="vs">VS</div>
+    <div class="bloc" id="chrono">0:00</div>
+    <div class="bloc contour" id="annonce"></div>
+    <div class="bloc" id="cri"></div>
+    <div class="bloc contour" id="gros"></div>
+    <div class="bloc" id="promo"></div>
+    <div class="bloc tab" id="vainqueurs"></div>
+    <div class="bloc tab" id="file"></div>
+    <div class="bloc" id="consigne"><div class="g">💬 ÉCRIS « COMBAT » POUR ENTRER</div>
+      <div class="p" id="consigneP">🌹 Pendant TON combat : tes cadeaux = coups plus forts · ❤️ 0/500</div><div id="likesBarre"></div></div>
+    <audio id="titreMus" src="musique.mp3" loop preload="auto"></audio>
+  </div>
+  <div class="mort" style="left:0;top:0;width:1080px;height:230px"></div>
+  <div class="mort" style="left:940px;top:230px;width:140px;height:1150px"></div>
+  <div class="mort" style="left:0;top:1380px;width:1080px;height:540px"></div>
+</div>
+<div id="son">🔊 Clique pour ouvrir la cage<br>(son + voix)</div>
+<div id="erreur">Three.js n’a pas pu se charger (pas d’internet ?).</div>
+<div id="panel">
+  <b>Régie</b> · H = cacher · Z = zones cachées
+  <label><input type="checkbox" id="demo" checked style="width:auto"> Faux commentaires (démo)</label>
+  <label><input type="checkbox" id="voix" checked style="width:auto"> Voix</label>
+  <label><input type="checkbox" id="musique" checked style="width:auto"> Musique</label>
+  <label><input type="checkbox" id="promoOn" checked style="width:auto"> Bandeau promo</label>
+  <div id="musiqueNom">Musique : maison (pas de musique.mp3)</div>
+  <input id="pseudo" placeholder="pseudo test">
+  <input id="raison" placeholder="message test (Entrée)">
+  <button id="cadeau">Cadeau 1 pièce (pseudo test)</button>
+  <button id="cadeau10">Cadeau 10 pièces (pseudo test)</button>
+  <button id="like">Simuler 100 likes</button>
+  <div id="voixNom">Voix : …</div>
+  <div id="etat">Live : non connecté (lance server.js)</div>
+</div>
+<script src="cerveau.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+// =================== CADRE 1080×1920 ===================
+const stage = document.getElementById('stage');
+function cadre() { const k = Math.min(innerWidth / 1080, innerHeight / 1920); stage.style.transform = `translate(-50%,-50%) scale(${k})`; }
+addEventListener('resize', cadre); cadre();
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const $ = id => document.getElementById(id);
+
+// =================== SCÈNE : l'arène ===================
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+const MOBILE = matchMedia('(pointer:coarse)').matches;   // téléphone : rendu plus léger pour ne pas chauffer
+renderer.setPixelRatio(1); renderer.setSize(MOBILE ? 540 : 720, MOBILE ? 960 : 1280, false);   // rendu 3D en 720p (l'affichage reste en 1080×1920, les textes restent nets)
+renderer.shadowMap.enabled = !MOBILE; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0d0818');
+scene.fog = new THREE.Fog('#0d0818', 26, 60);
+const camera = new THREE.PerspectiveCamera(36, 1080 / 1920, 0.1, 200);
+const CAM = new THREE.Vector3(0, 8.5, 31), VISE = new THREE.Vector3(0, 2.6, 0);   // plus de recul : on voit toute la cage
+camera.position.copy(CAM); camera.lookAt(VISE);
+
+scene.add(new THREE.HemisphereLight('#c9d2ff', '#1a1020', 0.7));
+const spot = new THREE.SpotLight('#ffffff', 260, 40, 0.55, 0.45, 1.2); spot.position.set(0, 16, 2); spot.target.position.set(0, 0, 0); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
+const lumRouge = new THREE.PointLight('#a855f7', 34, 14); lumRouge.position.set(-6, 4, 2); scene.add(lumRouge);
+const lumBleue = new THREE.PointLight('#ffb020', 30, 14); lumBleue.position.set(6, 4, 2); scene.add(lumBleue);
+const lumFlash = new THREE.PointLight('#ffffff', 0, 20); lumFlash.position.set(0, 6, 4); scene.add(lumFlash);
+
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.05, ...o });
+const neon = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+function boite(w, h, d, m, x = 0, y = 0, z = 0, parent = scene) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'string' ? mat(m) : m);
+  b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b;
+}
+function texteTex(txt, coul, taille = 180, w = 1024, h = 300, fond, trait = '#000') {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  if (fond) { x.fillStyle = fond; x.fillRect(0, 0, w, h); }
+  x.font = `italic 900 ${taille}px system-ui`; while (x.measureText(txt).width > w - 60 && taille > 30) { taille -= 6; x.font = `italic 900 ${taille}px system-ui`; }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (trait) { x.lineWidth = taille * 0.12; x.strokeStyle = trait; x.strokeText(txt, w / 2, h / 2); }
+  x.fillStyle = coul; x.fillText(txt, w / 2, h / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// sol de la salle
+{ const s = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), mat('#150e24', { roughness: 0.9 })); s.rotation.x = -Math.PI / 2; s.receiveShadow = true; scene.add(s); }
+// la cage octogonale (blocky) : socle, tapis, poteaux, grillage
+const R = 6.2;
+const socle = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.4, R + 0.6, 1.0, 8), mat('#2a1846')); socle.rotation.y = 0; socle.position.y = 0.5; socle.receiveShadow = true; scene.add(socle);
+{ const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+  x.fillStyle = '#eceaf4'; x.fillRect(0, 0, 1024, 1024);
+  x.strokeStyle = '#7c3aed'; x.lineWidth = 18; x.beginPath(); x.arc(512, 512, 250, 0, 7); x.stroke();
+  x.fillStyle = '#7c3aed'; x.font = 'italic 900 120px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CAGE', 512, 460); x.fillText('ROYALE', 512, 580);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const tapis = new THREE.Mesh(new THREE.CircleGeometry(R + 0.2, 8), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); tapis.rotation.x = -Math.PI / 2; tapis.rotation.z = 0; tapis.position.y = 1.01; tapis.receiveShadow = true; scene.add(tapis); }
+const SOL = 1.01;
+const grillage = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.strokeStyle = '#c4b5fd'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 64); x.lineTo(64, 0); x.lineTo(128, 64); x.lineTo(64, 128); x.closePath(); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 6); return t; })();
+for (let i = 0; i < 8; i++) {
+  const a = i / 8 * Math.PI * 2 + Math.PI / 8, a2 = (i + 1) / 8 * Math.PI * 2 + Math.PI / 8;
+  const x1 = Math.cos(a) * R, z1 = Math.sin(a) * R, x2 = Math.cos(a2) * R, z2 = Math.sin(a2) * R;
+  boite(0.35, 3.6, 0.35, mat('#2b1d44', { metalness: 0.5 }), x1, SOL + 1.8, z1);
+  const haut = boite(0.4, 0.4, 0.4, neon(i % 2 ? '#a855f7' : '#ffb020'), x1, SOL + 3.7, z1); haut.castShadow = false;
+  const front = z1 + z2 > 3;   // on enlève le grillage devant la caméra pour bien voir
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  if (front) continue;   // côté caméra : pas de grillage ni de barre (sinon on ne voit plus les combattants)
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(len, 3.3), new THREE.MeshBasicMaterial({ map: grillage, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+  p.position.set((x1 + x2) / 2, SOL + 1.75, (z1 + z2) / 2); p.rotation.y = -Math.atan2(z2 - z1, x2 - x1); scene.add(p);
+  const bord = boite(len, 0.25, 0.3, '#2b1d44', (x1 + x2) / 2, SOL + 3.45, (z1 + z2) / 2); bord.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+}
+// écran géant au fond + gradins de public en cubes
+const ecran = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), new THREE.MeshBasicMaterial({ map: texteTex('🥊 ' + NOM_LIVE, '#ffffff', 190, 1600, 400, '#6d28d9'), toneMapped: false })); ecran.position.set(0, 11, -14); scene.add(ecran);
+const publics = [];
+for (let r = 0; r < 5; r++) for (let k = -14; k <= 14; k++) {
+  const ang = k / 14 * 1.25, rad = 11 + r * 1.6, x = Math.sin(ang) * rad, z = -Math.cos(ang) * rad;
+  if (z > 0) continue;
+  boite(1.0, 0.6, 1.2, '#221832', x, 0.3 + r * 0.9, z);
+  if (Math.random() < 0.75) { const g = new THREE.Group(); g.position.set(x, 0.6 + r * 0.9, z); scene.add(g);
+    boite(0.6, 0.7, 0.4, pick(['#c1121f', '#1d4ed8', '#f5c518', '#e5e7eb', '#22c55e', '#9333ea']), 0, 0.35, 0, g); boite(0.45, 0.45, 0.45, pick(['#f2c9a0', '#c68642', '#8d5524', '#ffdbac']), 0, 0.95, 0, g);
+    g.userData.ph = rnd(0, 6); publics.push(g); }
+}
+// projecteurs en haut
+scene.traverse(o => { o.castShadow = false; });   // le décor ne projette plus d'ombres (seuls les combattants)
+const faisceaux = [];
+[[-5, '#a855f7'], [0, '#ffffff'], [5, '#ffb020']].forEach(([x, c], i) => {
+  const geo = new THREE.ConeGeometry(2.2, 16, 24, 1, true); geo.translate(0, -8, 0);
+  const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  f.position.set(x, 17, 0); scene.add(f); faisceaux.push(f); });
+
+// =================== VISAGES ===================
+const VISAGES = {};
+function visage(type) {
+  if (VISAGES[type]) return VISAGES[type];
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#111'; x.strokeStyle = '#111'; x.lineCap = 'round'; x.lineWidth = 14;
+  if (type === 'ko') { [[92, 104], [164, 104]].forEach(([cx, cy]) => { x.beginPath(); x.moveTo(cx - 18, cy - 18); x.lineTo(cx + 18, cy + 18); x.moveTo(cx + 18, cy - 18); x.lineTo(cx - 18, cy + 18); x.stroke(); });
+    x.beginPath(); x.ellipse(128, 180, 20, 26, 0, 0, 7); x.fill(); }
+  else if (type === 'joie') { x.beginPath(); x.arc(92, 110, 18, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); x.beginPath(); x.arc(164, 110, 18, Math.PI * 1.1, Math.PI * 1.9); x.stroke();
+    x.beginPath(); x.moveTo(78, 150); x.lineTo(178, 150); x.arc(128, 150, 50, 0, Math.PI); x.fill(); x.fillStyle = '#fff'; x.fillRect(92, 150, 72, 14); }
+  else {
+    // sourcils froncés (combat)
+    x.lineWidth = 14; x.beginPath(); x.moveTo(62, 62); x.lineTo(118, 80); x.moveTo(194, 62); x.lineTo(138, 80); x.stroke(); x.lineWidth = 12;
+    const r = type === 'aie' ? 0.6 : 1; x.beginPath(); x.ellipse(94, 108, 13 * r + 2, 18 * r + 2, 0, 0, 7); x.ellipse(162, 108, 13 * r + 2, 18 * r + 2, 0, 0, 7); x.fill();
+    if (type === 'aie') { x.beginPath(); x.ellipse(128, 180, 22, 26, 0, 0, 7); x.fill(); }
+    else if (type === 'crie') { x.beginPath(); x.moveTo(84, 160); x.lineTo(172, 160); x.arc(128, 160, 44, 0, Math.PI); x.fill(); }
+    else { x.beginPath(); x.moveTo(98, 176); x.lineTo(158, 168); x.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; VISAGES[type] = t; return t;
+}
+
+// =================== COMBATTANTS BLOCKY ===================
+const PEAUX = ['#f2c9a0', '#e0ac7e', '#c68642', '#8d5524', '#ffdbac', '#a0d8ef', '#b6f0a0'];
+const SHORTS = ['#111827', '#7c3aed', '#16a34a', '#f97316', '#e11d48', '#0ea5e9', '#facc15', '#f8fafc'];
+const CHEVEUX = ['#1f140b', '#3b2412', '#d4a017', '#b22222', '#111', '#e5e7eb'];
+function combattant(o) {
+  const root = new THREE.Group(), corps = new THREE.Group(); root.add(corps);
+  const peau = o.peau || pick(PEAUX), gant = o.gant;
+  const jambe = x => { const p = new THREE.Group(); p.position.set(x, 2.0, 0); boite(0.95, 1.0, 0.95, o.short, 0, -0.5, 0, p); boite(0.9, 1.0, 0.9, peau, 0, -1.5, 0, p); boite(1.0, 0.3, 1.1, '#111', 0, -1.9, 0.08, p); corps.add(p); return p; };
+  const bras = x => { const p = new THREE.Group(); p.position.set(x, 3.8, 0); boite(0.8, 1.6, 0.8, peau, 0, -0.75, 0, p); boite(1.05, 0.9, 1.05, gant, 0, -1.75, 0, p); corps.add(p); return p; };
+  const jg = jambe(-0.5), jd = jambe(0.5);
+  boite(2.0, 2.0, 1.0, peau, 0, 3.0, 0, corps);                         // torse nu
+  boite(2.05, 0.6, 1.05, o.short, 0, 2.15, 0, corps);                    // ceinture du short
+  const ceinture = boite(2.2, 0.55, 1.15, mat('#f5c518', { metalness: 0.8, roughness: 0.25 }), 0, 2.35, 0, corps); ceinture.visible = false;
+  const bg = bras(-1.4), bd = bras(1.4);
+  const tete = new THREE.Group(); tete.position.set(0, 4.7, 0); corps.add(tete);
+  boite(1.5, 1.5, 1.5, peau, 0, 0, 0, tete);
+  if (o.cheveux) boite(1.6, 0.4, 1.6, o.cheveux, 0, 0.85, -0.05, tete);
+  if (o.bandeau) boite(1.58, 0.25, 1.58, o.bandeau, 0, 0.45, 0, tete);
+  if (o.boss) { boite(1.6, 0.18, 1.6, '#111', 0, 0.8, 0, tete); boite(0.6, 0.6, 0.05, neon('#f5c518'), 0, 3.2, 0.52, corps); }
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshBasicMaterial({ map: visage('garde'), transparent: true }));
+  face.position.set(0, 0, 0.76); tete.add(face);
+  // étoiles du K.O.
+  const etoiles = new THREE.Group(); etoiles.position.y = 1.3; etoiles.visible = false; tete.add(etoiles);
+  for (let i = 0; i < 5; i++) { const s = boite(0.25, 0.25, 0.25, neon('#f5c518'), Math.cos(i * 1.256) * 0.9, 0, Math.sin(i * 1.256) * 0.9, etoiles); s.castShadow = false; }
+  root.scale.setScalar(o.echelle || 0.62);
+  return { root, corps, tete, face, jg, jd, bg, bd, ceinture, etoiles, visage: 'garde' };
+}
+function setVisage(a, type) { if (a.visage === type) return; a.visage = type; a.face.material.map = visage(type); }
+
+// =================== AUDIO ===================
+let AC = null;
+const sonOk = () => AC && $('voix').checked;
+function osc(type, f0, f1, t0, dur, vol, dest) {
+  const o = AC.createOscillator(), v = AC.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+  v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(v).connect(dest || AC.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function bruit(t0, dur, vol, freq, type = 'lowpass') {
+  const n = AC.createBufferSource(), buf = AC.createBuffer(1, Math.max(1, AC.sampleRate * dur), AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  n.buffer = buf; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = vol;
+  n.connect(f).connect(g).connect(AC.destination); n.start(t0);
+}
+const SFX = {
+  coup() { const t = AC.currentTime; bruit(t, 0.12, 0.9, 1200); osc('sine', 140, 50, t, 0.15, 0.5); },
+  super() { const t = AC.currentTime; bruit(t, 0.35, 1.3, 2500); osc('sine', 200, 40, t, 0.4, 0.9); osc('square', 900, 200, t, 0.25, 0.08); },
+  cloche() { const t = AC.currentTime; for (let i = 0; i < 3; i++) { osc('triangle', 1250, 1240, t + i * 0.28, 0.9, 0.18); osc('sine', 2500, 2480, t + i * 0.28, 0.6, 0.06); } },
+  ko() { const t = AC.currentTime; osc('sawtooth', 300, 60, t, 0.8, 0.12); bruit(t + 0.1, 1.6, 0.5, 900); },
+  foule() { const t = AC.currentTime; bruit(t, 2.2, 0.35, 700, 'bandpass'); },
+  vip() { const t = AC.currentTime; [784, 988, 1175, 1568].forEach((f, i) => osc('square', f, f, t + i * 0.09, 0.22, 0.07)); },
+};
+const sfx = n => { if (sonOk()) SFX[n](); };
+// musique maison : basse + batterie, tendue
+function lanceMusique() {
+  const bus = AC.createGain(); bus.gain.value = 0.14; bus.connect(AC.destination);
+  const pas = 60 / 140 / 2, BASSE = [55, 0, 55, 65.4, 0, 55, 73.4, 0];
+  let t = AC.currentTime + 0.1, n = 0;
+  setInterval(() => { while (t < AC.currentTime + 0.3) {
+    if ($('musique').checked && !fichierMusique) {
+      const v = (rouge?.parle || annonceur.parle) ? 0.4 : 1;
+      if (n % 4 === 0) osc('sine', 150, 45, t, 0.2, 0.9 * v, bus);
+      if (n % 4 === 2) { const d = AC.createGain(); d.gain.value = 0.3 * v; d.connect(bus); osc('square', 2000, 1200, t, 0.05, 0.2, d); }
+      const b = BASSE[n % 8]; if (b) osc('sawtooth', b, b, t, pas * 0.9, 0.18 * v, bus);
+      if (n % 2) osc('square', 7000, 7000, t, 0.02, 0.03 * v, bus);
+    }
+    t += pas; n++; } }, 100);
+}
+let fichierMusique = false;
+const mus = $('titreMus');
+function musiquePrete() { if (fichierMusique) return; fichierMusique = true; $('musiqueNom').textContent = 'Musique : musique.mp3 ✅'; }
+mus.addEventListener('canplay', musiquePrete); if (mus.readyState >= 2) musiquePrete();
+function majMusique() { if (!fichierMusique) return;
+  mus.volume = $('musique').checked ? (annonceur.parle ? MUSIQUE_VOLUME * 0.5 : MUSIQUE_VOLUME) : 0;
+  if (mus.paused && $('musique').checked) mus.play().catch(() => {}); }
+
+// =================== VOIX DU COMMENTATEUR ===================
+let voixFR = null;
+function choisitVoix() {
+  const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang));
+  voixFR = vs.find(v => /google/i.test(v.name) && /fr-FR/i.test(v.lang)) || vs.find(v => /Thomas|Paul|Henri|Natural|Premium|Enhanced/i.test(v.name)) || vs.find(v => /fr-FR/i.test(v.lang)) || vs[0] || null;
+  $('voixNom').textContent = 'Voix : ' + (voixFR ? voixFR.name : 'aucune voix française');
+}
+speechSynthesis.onvoiceschanged = choisitVoix; choisitVoix();
+const annonceur = { parle: false };
+let fileVoix = Promise.resolve();
+function dit(texte, fin) {   // le commentateur parle (les phrases s'enchaînent sans se couper)
+  annonce(texte);
+  if (!$('voix').checked || !AC || !voixFR) { annonceur.parle = true; setTimeout(() => { annonceur.parle = false; fin && fin(); }, Math.min(3500, 700 + texte.length * 45)); return; }
+  annonceur.parle = true;
+  const u = new SpeechSynthesisUtterance(texte.replace(/[^\p{L}\p{N} ,.!?'’-]/gu, ' '));
+  u.voice = voixFR; u.lang = voixFR.lang; u.pitch = 0.85; u.rate = 1.2;
+  let fini = false; const termine = () => { if (fini) return; fini = true; annonceur.parle = false; fin && fin(); };
+  u.onend = termine; u.onerror = termine; setTimeout(termine, 1500 + texte.length * 90);
+  speechSynthesis.cancel(); speechSynthesis.resume(); setTimeout(() => speechSynthesis.speak(u), 50);
+}
+
+// =================== PROFIL (@pseudo + photo) ===================
+function photoSure(u) { return typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u) ? u : null; }
+const COUL_PP = ['#7c3aed', '#e11d48', '#0ea5e9', '#16a34a', '#f59e0b', '#db2777'];
+function pastille(c) {
+  if (c.photo) { const i = document.createElement('img'); i.className = 'pp'; i.referrerPolicy = 'no-referrer'; i.src = c.photo; i.onerror = () => i.replaceWith(initiale(c)); return i; }
+  return initiale(c);
+}
+function initiale(c) { const d = document.createElement('div'); d.className = 'pp'; d.textContent = c.boss ? '💀' : (c.pseudo[0] || '?').toUpperCase(); d.style.background = c.boss ? '#111' : COUL_PP[c.pseudo.length % COUL_PP.length]; return d; }
+
+// =================== INTERFACE ===================
+let annonceTimer = 0, criTimer = 0;
+function annonce(t) { $('annonce').textContent = t; $('annonce').style.opacity = 1; clearTimeout(annonceTimer); annonceTimer = setTimeout(() => $('annonce').style.opacity = 0, 3200); }
+function gros(t, coul = '#f5c518') { const g = $('gros'); g.textContent = t; g.style.color = coul; g.className = 'bloc contour'; void g.offsetWidth; g.className = 'bloc contour go'; }
+function cri(c, texte) { $('cri').replaceChildren(pastille(c), document.createTextNode(' ' + c.pseudo + ' : « ' + texte + ' »')); $('cri').style.display = 'flex'; $('cri').style.alignItems = 'center'; $('cri').style.gap = '10px';
+  $('cri').classList.add('on'); clearTimeout(criTimer); criTimer = setTimeout(() => $('cri').classList.remove('on'), 3500); }
+const v3 = new THREE.Vector3();
+function ecran2d(obj, dy) { obj.getWorldPosition(v3); v3.y += dy; v3.project(camera); return [(v3.x + 1) / 2 * 1080, (1 - v3.y) / 2 * 1920]; }
+
+// =================== ÉTAT DU COMBAT ===================
+const BOSS = { pseudo: NOM_BOSS, cle: '__boss__', boss: true, photo: null };
+let roi = BOSS, serie = 0, record = { pseudo: '', n: 0 };
+const file = [];             // viewers qui attendent : { pseudo, cle, photo, message, pieces }
+let rouge = null, bleu = null;   // les deux combattants sur le ring : { info, a (avatar 3D), pv, pvMax }
+let phase = 'attente', tPhase = 0, chrono = 0, prochainCoup = 0, likes = 0, objectif = OBJECTIF_LIKES, dernierVide = 0;
+const POS_R = new THREE.Vector3(-1.7, SOL, 0.3), POS_B = new THREE.Vector3(1.7, SOL, 0.3);
+
+function creeCombattant(info, coin) {
+  const a = info.boss
+    ? combattant({ boss: true, peau: '#7a7f8c', short: '#111', gant: '#111', cheveux: null, echelle: 0.72 })
+    : combattant({ short: pick(SHORTS), gant: coin === 'rouge' ? '#d62828' : '#1d4ed8', cheveux: Math.random() < 0.7 ? pick(CHEVEUX) : null, bandeau: Math.random() < 0.4 ? pick(['#f5c518', '#fff', '#e11d48']) : null, echelle: 0.62 });
+  const pos = coin === 'rouge' ? POS_R : POS_B;
+  a.root.position.copy(pos); a.root.rotation.y = coin === 'rouge' ? Math.PI / 2 - 0.65 : -Math.PI / 2 + 0.65; scene.add(a.root);   // de trois-quarts : on voit leur visage
+  if (info === roi && !info.boss) a.ceinture.visible = true;
+  const tag = document.createElement('div'); tag.className = 'tag ' + (info === roi ? 'roi' : coin);
+  tag.append(pastille(info), document.createTextNode((info === roi ? '👑 ' : '') + info.pseudo)); $('ui').prepend(tag);
+  const pvMax = info.boss ? PV_BOSS : PV_VIEWER;
+  return { info, a, tag, pv: pvMax, pvMax, coin, base: pos.clone(), recul: 0, frappe: 0, brasFrappe: null, ko: false, gagne: false };
+}
+function retireCombattant(c) { if (!c) return; scene.remove(c.a.root); c.tag.remove(); }
+function majBarres() {
+  [['Rouge', rouge], ['Bleu', bleu]].forEach(([n, c]) => {
+    if (!c) { $('n' + n).replaceChildren(); $('v' + n).style.width = '0%'; $('v' + n + 'B').style.width = '0%'; return; }
+    const p = Math.max(0, c.pv / c.pvMax * 100) + '%'; $('v' + n).style.width = p; $('v' + n + 'B').style.width = p;
+  });
+}
+function nomBarre(n, c) { $('n' + n).replaceChildren(pastille(c.info), document.createTextNode((c.info === roi ? '👑 ' : '') + c.info.pseudo)); }
+function majRoi() { $('roi').replaceChildren(...(roi.boss ? [document.createTextNode('👑 ROI : ' + NOM_BOSS)] : [pastille(roi), document.createTextNode('👑 ' + roi.pseudo + ' · ' + serie + ' victoire' + (serie > 1 ? 's' : ''))])); }
+const ligne = (txt, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = txt; return d; };
+function majFile() {
+  const f = $('file'); f.replaceChildren(ligne('⏳ FILE D’ATTENTE · ' + file.length, 't'));
+  if (!file.length) { f.append(ligne('Personne… écris « combat » !')); return; }
+  f.append(ligne('▶ Prochain : ' + file[0].pseudo, 'prochain'));
+  file.slice(1, 3).forEach((x, i) => f.append(ligne((i + 2) + '. ' + x.pseudo)));
+  if (file.length > 3) f.lastChild.textContent += '   (+' + (file.length - 3) + ')';
+}
+// ---- tableau des vainqueurs : nombre total de victoires, gardé d'un live à l'autre ----
+const VAINQ = (() => { try { return JSON.parse(localStorage.getItem('cage_vainqueurs') || '{}'); } catch (e) { return {}; } })();
+function ajouteVictoire(info) { if (info.boss) return; VAINQ[info.cle] = { p: info.pseudo, n: (VAINQ[info.cle]?.n || 0) + 1 };
+  try { localStorage.setItem('cage_vainqueurs', JSON.stringify(VAINQ)); } catch (e) {} majVainqueurs(); }
+function majVainqueurs() {
+  const v = $('vainqueurs'); v.replaceChildren(ligne('🏆 VAINQUEURS', 't'));
+  const l = Object.values(VAINQ).sort((a, b) => b.n - a.n).slice(0, 3);
+  if (!l.length) { v.append(ligne('Personne n’a encore gagné…')); return; }
+  l.forEach((x, i) => { const d = ligne(['🥇', '🥈', '🥉'][i] + ' ' + x.p + ' · '); const n = document.createElement('span'); n.className = 'n'; n.textContent = x.n + ' victoire' + (x.n > 1 ? 's' : ''); d.append(n); v.append(d); });
+}
+const fmt = (s, o) => s.replace(/\{p\}/g, o.p || '').replace(/\{a\}/g, o.a || '').replace(/\{n\}/g, o.n ?? '').replace(/\{s\}/g, (o.n || 0) > 1 ? 's' : '');
+
+function lanceCombat() {
+  // le roi (coin rouge) contre le prochain de la file (coin bleu) — si la file est vide et que le roi est un viewer, le Challenger revient le défier
+  let defi;
+  if (file.length) defi = file.shift();
+  else if (!roi.boss) defi = BOSS;
+  else return false;
+  retireCombattant(rouge); retireCombattant(bleu);
+  rouge = creeCombattant(roi, 'rouge'); bleu = creeCombattant(defi, 'bleu');
+  nomBarre('Rouge', rouge); nomBarre('Bleu', bleu); majBarres(); majFile();
+  phase = 'presentation'; tPhase = 0; chrono = 0;
+  const p1 = roi.boss ? pick(PRESENTE_BOSS) : fmt(pick(PRESENTE_ROI), { p: roi.pseudo, n: serie });
+  const p2 = defi.boss ? 'Et le Challenger revient défier le roi ! Combat !' : fmt(pick(PRESENTE_DEFI), { p: defi.pseudo });
+  if (defi.message) cri(defi, defi.message);
+  sfx('foule');
+  dit(p1, () => dit(p2, () => { if (phase === 'presentation') { phase = 'combat'; tPhase = 0; prochainCoup = 0.6; gros('FIGHT !', '#ffffff'); sfx('cloche'); } }));
+  return true;
+}
+
+function frappe(att, def, degats, superCoup) {
+  att.frappe = 0.22; att.brasFrappe = Math.random() < 0.5 ? att.a.bg : att.a.bd;
+  def.pv = Math.max(0, def.pv - degats); def.recul = superCoup ? 0.6 : 0.22;
+  setVisage(def.a, 'aie'); setTimeout(() => { if (!def.ko) setVisage(def.a, 'garde'); }, 300);
+  if (superCoup) { sfx('super'); lumFlash.intensity = 120; etincelles(def.a.tete, 40, true); camSecousse = 0.5; }
+  else { sfx('coup'); etincelles(def.a.tete, 8, false); camSecousse = Math.max(camSecousse, 0.12); }
+  majBarres();
+  if (def.pv <= 0) finCombat(att, def, 'ko');
+}
+function finCombat(gagnant, perdant, comment) {
+  if (phase !== 'combat') return;
+  phase = 'fin'; tPhase = 0;
+  perdant.ko = true; gagnant.gagne = true; setVisage(perdant.a, 'ko'); setVisage(gagnant.a, 'joie'); perdant.a.etoiles.visible = true;
+  sfx('cloche'); setTimeout(() => sfx('ko'), 300);
+  gros(comment === 'ko' ? 'K.O. !' : 'DÉCISION !', comment === 'ko' ? '#f5c518' : '#ffffff');
+  const g = gagnant.info, p = perdant.info;
+  let phrase;
+  if (g === roi) { if (!g.boss) { serie++; if (serie > record.n) record = { pseudo: g.pseudo, n: serie }; phrase = fmt(pick(PHRASES_DEFENSE), { p: g.pseudo, n: serie }); } else phrase = pick(PHRASES_BOSS_GAGNE); }
+  else { roi = g; serie = g.boss ? 0 : 1; phrase = g.boss ? pick(PHRASES_BOSS_GAGNE) : fmt(pick(PHRASES_NOUVEAU_ROI), { p: g.pseudo }); gagnant.a.ceinture.visible = !g.boss; }
+  majRoi(); ajouteVictoire(g);
+  const k = comment === 'ko' ? fmt(pick(PHRASES_KO), { p: p.pseudo }) : 'Décision des juges : victoire de ' + g.pseudo + ' !';
+  dit(k, () => dit(phrase, () => { phase = 'pause'; tPhase = 0; }));
+}
+
+// étincelles d'impact (cubes jaunes, cartoon)
+const particules = [];
+function etincelles(obj, n, gros_) { obj.getWorldPosition(v3);
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), neon(pick(gros_ ? ['#f5c518', '#ffffff', '#ff7a00'] : ['#ffffff', '#f5c518']))); m.position.copy(v3);
+    m.userData.v = new THREE.Vector3(rnd(-0.15, 0.15), rnd(0.02, 0.2), rnd(-0.1, 0.15)).multiplyScalar(gros_ ? 1.8 : 1); m.userData.vie = 0.6; scene.add(m); particules.push(m); } }
+function confettis() { for (let i = 0; i < 120; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.02), neon(pick(['#f5c518', '#ff3b3b', '#3b82ff', '#ffffff']))); m.position.set(rnd(-5, 5), rnd(8, 12), rnd(-3, 3));
+  m.userData.v = new THREE.Vector3(rnd(-0.02, 0.02), rnd(-0.06, -0.02), 0); m.userData.vie = 4; m.userData.lent = true; scene.add(m); particules.push(m); } }
+
+// =================== ANIMATION ===================
+const horloge = new THREE.Clock();
+let camSecousse = 0;
+function anime(c, t, dt) {
+  const a = c.a, L = (o, x, z, k = 0.3) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.z += (z - o.rotation.z) * k; };
+  const dir = c.coin === 'rouge' ? 1 : -1;
+  if (c.ko) {   // tombe en arrière, étoiles autour de la tête
+    a.corps.rotation.x += ((-Math.PI / 2) - a.corps.rotation.x) * 0.15; a.corps.position.y += ((-0.4) - a.corps.position.y) * 0.15;
+    a.root.position.x += (c.base.x - dir * 1.2 - a.root.position.x) * 0.1;
+    a.etoiles.rotation.y += dt * 4; L(a.bg, -0.3, -0.6); L(a.bd, -0.3, 0.6); return;
+  }
+  if (c.gagne) { a.corps.rotation.x *= 0.8; L(a.bg, -Math.PI, -0.3); L(a.bd, -Math.PI, 0.3); a.corps.position.y = Math.abs(Math.sin(t * 8)) * 0.6; a.root.rotation.y += (0 - a.root.rotation.y) * 0.08; return; }
+  // en garde : rebondit, poings levés
+  a.corps.position.y = Math.abs(Math.sin(t * 6 + (dir > 0 ? 0 : 1))) * 0.18;
+  a.jg.rotation.x = Math.sin(t * 6) * 0.15; a.jd.rotation.x = -Math.sin(t * 6) * 0.15;
+  c.frappe = Math.max(0, c.frappe - dt); c.recul = Math.max(0, c.recul - dt * 1.6);
+  const garde = -1.95;
+  L(a.bg, a.bg === c.brasFrappe && c.frappe > 0 ? -1.57 : garde + Math.sin(t * 5) * 0.08, 0.15);
+  L(a.bd, a.bd === c.brasFrappe && c.frappe > 0 ? -1.57 : garde + Math.cos(t * 5) * 0.08, -0.15);
+  const avance = c.frappe > 0 ? 0.5 : 0, recule = c.recul;
+  a.root.position.x += (c.base.x + dir * (avance - recule) - a.root.position.x) * 0.35;
+  a.corps.rotation.x += ((c.recul > 0.05 ? 0.25 : 0) - a.corps.rotation.x) * 0.3;
+}
+let dernierRendu = 0;
+function boucle() {
+  const dt = Math.min(0.05, horloge.getDelta()), t = horloge.elapsedTime;
+  tPhase += dt;
+  faisceaux.forEach((f, i) => { f.rotation.z = Math.sin(t * 0.6 + i * 2) * 0.3; });
+  publics.forEach(g => { g.position.y += ((g.userData.y0 ??= g.position.y) + Math.max(0, Math.sin(t * (phase === 'combat' ? 9 : 3) + g.userData.ph)) * (phase === 'combat' || phase === 'fin' ? 0.35 : 0.08) - g.position.y) * 0.5; });
+  lumFlash.intensity *= 0.85;
+  camSecousse = Math.max(0, camSecousse - dt);
+  camera.position.set(CAM.x + Math.sin(t * 0.3) * 0.3 + (Math.random() - 0.5) * camSecousse, CAM.y + (Math.random() - 0.5) * camSecousse, CAM.z); camera.lookAt(VISE);
+
+  if (phase === 'attente') {
+    if (!lanceCombat() && performance.now() - dernierVide > 18000) { dernierVide = performance.now(); dit(pick(PHRASES_ATTENTE)); }
+    if (!rouge && roi.boss) { rouge = creeCombattant(roi, 'rouge'); nomBarre('Rouge', rouge); majBarres(); }
+  } else if (phase === 'combat') {
+    chrono += dt; prochainCoup -= dt;
+    if (prochainCoup <= 0) {
+      prochainCoup = rnd(0.45, 0.85);
+      const bossEnJeu = rouge.info.boss ? rouge : bleu.info.boss ? bleu : null;
+      let att = Math.random() < 0.5 ? rouge : bleu;
+      if (bossEnJeu) att = Math.random() < CHANCE_BOSS ? bossEnJeu : (bossEnJeu === rouge ? bleu : rouge);
+      const def = att === rouge ? bleu : rouge;
+      let d = Math.round(rnd(COUP_MIN, COUP_MAX) * (att.info.boss ? FORCE_BOSS : 1));
+      if (Math.random() < 0.12) d = Math.round(d * 1.8);   // coup critique de temps en temps
+      frappe(att, def, d, false);
+    }
+    if (phase === 'combat' && chrono > DUREE_MAX) { const g = rouge.pv / rouge.pvMax >= bleu.pv / bleu.pvMax ? rouge : bleu; finCombat(g, g === rouge ? bleu : rouge, 'decision'); }
+  } else if (phase === 'pause' && tPhase > 1.2) {
+    const perdant = rouge.ko ? rouge : bleu.ko ? bleu : null;
+    if (perdant) { retireCombattant(perdant); if (perdant === rouge) rouge = null; else bleu = null; }
+    retireCombattant(rouge); retireCombattant(bleu); rouge = bleu = null;
+    phase = 'attente'; dernierVide = performance.now(); majBarres();
+  }
+  [rouge, bleu].forEach(c => { if (!c) return; anime(c, t, dt);
+    const [x, y] = ecran2d(c.a.tete, 1.6); c.tag.style.display = y > 640 ? 'flex' : 'none'; c.tag.style.left = Math.max(110, Math.min(900, x)) + 'px'; c.tag.style.top = y + 'px'; });   // caché s'il passe sous les tableaux (le nom est déjà sur la barre de vie)
+  $('chrono').textContent = phase === 'combat' || phase === 'fin' ? Math.floor(Math.max(0, DUREE_MAX - chrono) / 60) + ':' + String(Math.floor(Math.max(0, DUREE_MAX - chrono) % 60)).padStart(2, '0') : '—';
+  for (let i = particules.length - 1; i >= 0; i--) { const m = particules[i]; m.position.add(m.userData.v); if (!m.userData.lent) m.userData.v.y -= 0.01; m.rotation.x += 0.2; m.rotation.y += 0.2; m.userData.vie -= dt;
+    if (m.userData.vie <= 0 || m.position.y < 0) { scene.remove(m); particules.splice(i, 1); } }
+  $('consigneP').textContent = `🌹 Pendant TON combat : tes cadeaux = coups plus forts · ❤️ ${likes % OBJECTIF_LIKES}/${OBJECTIF_LIKES}`;
+  $('likesBarre').style.width = (likes % OBJECTIF_LIKES) / OBJECTIF_LIKES * 100 + '%';
+  majMusique();
+  const promo = PROMO_TEXTE && $('promoOn').checked && (t % PROMO_TOUTES) > PROMO_TOUTES - PROMO_DUREE;
+  $('promo').classList.toggle('on', !!promo);
+  const mt = performance.now();   // image calculée max 30 fois/s (comme le live) : 2× moins de travail pour la carte graphique
+  if (mt - dernierRendu >= 31) { dernierRendu = mt; renderer.render(scene, camera); }
+  requestAnimationFrame(boucle);
+}
+
+// =================== ENTRÉES (live, démo, régie) ===================
+const dansFile = cle => file.find(f => f.cle === cle);
+const enCombat = cle => [rouge, bleu].find(c => c && c.info.cle === cle && phase !== 'pause');
+function rejoint(pseudo, message, photo) {
+  const cle = pseudo;
+  if (dansFile(cle) || enCombat(cle) || (roi.cle === cle)) return null;
+  const f = { pseudo: nettoiePseudo(pseudo), cle, photo: photoSure(photo), message: message ? String(message).slice(0, 60) : '', pieces: 0 };
+  file.push(f); majFile(); return f;
+}
+window.commentaire = (pseudo, texte, photo) => {
+  const t = String(texte || '').trim();
+  if (t.length > 90 || estInterdit(t) || estInterdit(pseudo) || estInsulte(pseudo)) return;
+  if (!veutCombattre(t)) return;
+  rejoint(pseudo, estInsulte(t) ? '' : t, photo);
+};
+window.cadeau = (pseudo, valeur, photo) => {
+  if (estInterdit(pseudo)) return;
+  const v = Math.max(1, Math.round(valeur || 1));
+  const c = enCombat(pseudo);
+  if (c && phase === 'combat') {   // il combat : SUPER COUP proportionnel au cadeau
+    const def = c === rouge ? bleu : rouge;
+    if (v >= PIECES_KO) {   // MAXI CADEAU : K.O. en un seul coup
+      const d = def.pv;
+      annonce('💎 ' + c.info.pseudo + ' ENVOIE LE MAXI CADEAU ! K.O. EN UN COUP !');
+      gros('K.O. !', '#ffd400'); dit(c.info.pseudo + ' envoie le maxi cadeau ! K.O. en un seul coup !');
+      frappe(c, def, d, true); camSecousse = 1.0; lumFlash.intensity = 250;
+      return;
+    }
+    const d = degatsCadeau(v);
+    annonce(fmt(pick(PHRASES_SUPER), { p: c.info.pseudo }) + '  −' + d + ' PV');
+    gros('💥 ' + d, v >= 100 ? '#ff2bd6' : '#ff7a00');
+    frappe(c, def, d, true);
+    return;
+  }
+  if (c) return;
+  // pas en combat : il entre dans la file (ou avance)
+  let f = dansFile(pseudo) || rejoint(pseudo, '', photo);
+  if (!f) return;
+  f.pieces += v;
+  const i = file.indexOf(f), dest = f.pieces >= PIECES_VIP ? 0 : Math.max(0, i - v);
+  file.splice(i, 1); file.splice(dest, 0, f); majFile();
+  annonce(dest === 0 && i > 0 ? '🌹 ' + f.pseudo + ' COMBAT JUSTE APRÈS !' : '🌹 ' + f.pseudo + ' AVANCE DANS LA FILE !'); sfx('vip');
+};
+window.ajouteLikes = n => {
+  const avant = Math.floor(likes / OBJECTIF_LIKES); likes += n;
+  if (Math.floor(likes / OBJECTIF_LIKES) > avant) {
+    const v = phase === 'combat' ? [rouge, bleu].find(c => c && !c.info.boss) : null;
+    if (v) { v.pv = Math.min(v.pvMax, v.pv + SOIN_LIKES); majBarres(); annonce('❤️ ' + fmt(PHRASE_LIKES, { p: v.info.pseudo })); gros('+' + SOIN_LIKES + ' ❤️', '#ff5a8a'); }
+    else annonce('❤️ OBJECTIF LIKES ATTEINT ! MERCI !');
+    sfx('vip'); confettis();
+  }
+};
+function connecte() {
+  // sur le PC : relais local ; en ligne : relais sur le même serveur (adresse /ws)
+  const ws = new WebSocket(location.port === '8933' ? 'ws://localhost:8932' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => $('etat').textContent = 'Live : connecté ✅';
+  ws.onclose = () => { $('etat').textContent = 'Live : non connecté (lance server.js)'; setTimeout(connecte, 3000); };
+  ws.onerror = () => {};
+  ws.onmessage = e => { const m = JSON.parse(e.data);
+    if (m.type === 'chat') commentaire(m.pseudo, m.texte, m.photo);
+    if (m.type === 'gift') cadeau(m.pseudo, m.valeur, m.photo);
+    if (m.type === 'like') ajouteLikes(m.n || 1);
+    if (m.type === 'statut') $('etat').textContent = 'Live : ' + m.texte; };
+}
+connecte();
+setInterval(() => { if (!$('demo').checked) return;
+  if (file.length < 4) commentaire(pick(FAUX) + Math.floor(Math.random() * 99), pick(['combat !', 'COMBAT', 'je veux le combat', 'combat, je vais gagner']));
+  ajouteLikes(Math.floor(rnd(0, 30)));
+  if (phase === 'combat' && Math.random() < 0.15) { const c = [rouge, bleu].find(x => x && !x.info.boss); if (c) cadeau(c.info.cle, pick([1, 1, 5, 10])); } }, 2000);
+$('raison').addEventListener('keydown', e => { if (e.key !== 'Enter') return; commentaire($('pseudo').value || 'test', e.target.value); e.target.value = ''; });
+$('cadeau').onclick = () => cadeau($('pseudo').value || 'test', 1);
+$('cadeau10').onclick = () => cadeau($('pseudo').value || 'test', 10);
+$('like').onclick = () => ajouteLikes(100);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'h') $('panel').classList.toggle('hide');
+  if (e.key === 'z') stage.classList.toggle('zones'); });
+let verrou = null;
+const garderEcranAllume = () => { try { navigator.wakeLock?.request('screen').then(v => verrou = v).catch(() => {}); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { garderEcranAllume(); AC?.resume?.().catch(() => {}); } });
+function demarre() { if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)(); lanceMusique(); choisitVoix(); $('son')?.remove(); garderEcranAllume(); }
+$('son').onclick = demarre;
+if (new URLSearchParams(location.search).has('live')) {
+  $('demo').checked = false; $('panel').classList.add('hide');
+  if (MOBILE) $('son').innerHTML = '<div style="padding:20px">TOUCHE L\'ÉCRAN POUR DÉMARRER<br><small style="font-weight:600;opacity:.8">(son, voix et écran toujours allumé)</small></div>';   // iPhone : il faut un appui pour le son
+  else demarre();
+  setInterval(() => { if (!speechSynthesis.speaking) speechSynthesis.resume(); if (!voixFR) choisitVoix(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); }, 2000);
+  const signature = async () => (await Promise.all(['index.html', 'cerveau.js', 'musique.mp3'].map(f =>
+    fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.headers.get('last-modified')).catch(() => '')))).join('|');
+  signature().then(ref => setInterval(async () => { const n = await signature(); if (n && ref && n !== ref) location.reload(); }, 4000));
+}
+$('promo').textContent = PROMO_TEXTE;
+majRoi(); majFile(); majBarres(); majVainqueurs();
+boucle();
+</script>
+<script>
+setTimeout(() => { if (!window.commentaire) document.getElementById('erreur').style.display = 'flex'; }, 6000);
+</script>
+</body>
+</html>
